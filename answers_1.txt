@@ -81,7 +81,24 @@ Sljedeći kod kada je izvršen, pošto nije proslijeđen drugi argument, iza 'y=
 8.6) Ako bi GCC promijenio konvenciju pushanja argumenata u redoslijedu, rješenje bi bilo da se poslije zadnjeg argumenta proslijedi još jedan cijeli broj koji bi označavao broj argumenata.
 
 
+  --Vježba 9--
+Kernel stek počinje na adresi 0xf0116000 pomoću instrukcije 
+  mov    $0xf0116000,%esp
+u entry.S fajlu.
+Memorija za stek se rezerviše pomoću asemblerske direktive u istom fajlu pomoću:
+	.space		KSTKSIZE
+Stek pointer se postavlja na kraj ovog dijela memorije te raste prema dole.
 
-
+  --Vježba 10--
+Svaki poziv funkcije test_backtrace uzrokuje pushanje 8 32bitnih riječi na stek, a to su riječi:
+  return address
+  saved ebp
+  saved ebx
+  abandoned
+  abandoned
+  abandoned
+  abandoned
+  var x for calling next test_backtrace
+ 
 
 
