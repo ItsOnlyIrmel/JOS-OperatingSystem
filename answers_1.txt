@@ -1,0 +1,41 @@
+  -- Vježba 2 --
+QEMU postavlja registar $cs na adresu 0xf000, a registar $eip na adresu 0xfff0. 
+Pomoću formule 16 * cs + eip (pošto je procesor u ovom trenutku u real modu, što znači da radi u 16 bita)
+određuje se prva fizička adresa, gdje se nalazi prva instrukcija, a to je jump instrukcija na lokaciju 0xe05b.
+Zatim se pomoću operacije xor vrijednost registra $ax postavlja na nulu, a onda pomoću njega i ostali segmentni registri. 
+BIOS završava sa radom učitavanjem prvog sektora (512 B) sa diska.
+
+  --Vježba 3--
+Boot loader ima zadatak da prebaci mode rada procesora iz real u protected.
+Instrukcija koja uzrokuje to je:
+  ljmp    $PROT_MODE_CSEG, $protcseg
+Dakle, inicijalizira se registar gdtr tako da pokazuje na globalnu tabelu sa deskriptorima segmenata.
+Konkretno, prije jump instrukcije se nulti bit kontrolnog registra %cr0 mijenja sa nule na jedinicu. 
+Zadnja instrukcija boot loadera u main.c je:
+  ((void (*)(void)) (ELFHDR->e_entry))();
+a u boot.asm je:
+  call *0x10018
+Prva instrukcija kernela se nalazi na adresi 0x0010000c i to je:
+  movw   $0x1234,0x472
+Boot loader čita ELF header kernela gdje se nalazi informacija koliko programskih segmenata treba da učita. 
+
+  --Vježba 5--
+Prva instrukcija koja bi 'pokvarila' boot loader jeste funkcija:
+  ljmp    $PROT_MODE_CSEG, $protcseg
+zato što bi linkana adresa, ukoliko se promijeni, vodila na drugo mjesto.
+
+  --Vježba 6--
+Prilikom ulaska BIOS-a u boot loader, vrijednosti na adresi 0x00100000 su sve nule. U trenutku kada boot loader ulazi u kernel, tu se nalaze druge vrijednosti jer se počinje učitavati text sekcija kernela.
+
+  --Vježba 7--
+Poslije instrukcije 
+  movl %eax, %cr0
+uključeno je straničenje. Ako se ista instrukcija zakomentariše, straničenje se neće uključiti i prva instrukcija koja će crashirati qemu je:
+  movl	$0x0,%ebp
+zato što sa instrukcijom prije programski brojač skače na adresu 0xf010002c, te će je posmatrati kao fizičku adresu, koja neće biti dostupna u RAM-u.
+
+
+
+
+
+
