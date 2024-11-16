@@ -128,13 +128,15 @@ static int runcmd(char *buf, struct Trapframe *tf) {
 void monitor(struct Trapframe *tf) {
   char *buf;
 
-  cprintf("Welcome to the JOS kernel monitor!\n");
+  cprintf("\nWelcome to the %kJOS%k kernel monitor!\n", 0x0200, 0x0700);
+  cprintf("--------------------------------------------\n");
   int x = 1, y = 3, z = 4;
   cprintf("x %d, y %x, z %d\n", x, y, z);
   unsigned int i = 0x00646c72;
   cprintf("H%x Wo%s\n", 57616, &i);
   cprintf("x=%d y=%d\n", 3);
-  cprintf("Type 'help' for a list of commands.\n");
+  cprintf("--------------------------------------------\n");
+  cprintf("Type '%khelp%k' for a list of commands.\n", 0x0400, 0x0700);
   while (1) {
     buf = readline("K> ");
     if (buf != NULL)

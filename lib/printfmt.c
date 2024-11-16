@@ -2,6 +2,7 @@
 // used in common by printf, sprintf, fprintf, etc.
 // This code is also used by both the kernel and user programs.
 
+#include <inc/color.h>
 #include <inc/error.h>
 #include <inc/stdarg.h>
 #include <inc/stdio.h>
@@ -79,8 +80,10 @@ void vprintfmt(void (*putch)(int, void *), void *putdat, const char *fmt,
 
   while (1) {
     while ((ch = *(unsigned char *)fmt++) != '%') {
-      if (ch == '\0')
+      if (ch == '\0') {
+        color = 0x0700;
         return;
+      }
       putch(ch, putdat);
     }
 
@@ -218,6 +221,12 @@ void vprintfmt(void (*putch)(int, void *), void *putdat, const char *fmt,
     // escaped '%' character
     case '%':
       putch(ch, putdat);
+      break;
+
+    // changing color (works only with "make qemu")
+    case 'k':
+      num = getint(&ap, lflag);
+      color = num;
       break;
 
     // unrecognized escape sequence - just print it literally
