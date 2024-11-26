@@ -5,16 +5,12 @@
 #include <inc/string.h>
 
 #include <kern/console.h>
-#include <kern/monitor.h>
-<<<<<<< HEAD
 #include <kern/kclock.h>
+#include <kern/monitor.h>
 #include <kern/pmap.h>
 
-    =======
-
-    // Test the stack backtrace function (lab 1 only)
-    void
-    test_backtrace(int x) {
+// Test the stack backtrace function (lab 1 only)
+void test_backtrace(int x) {
   cprintf("entering test_backtrace %d\n", x);
   if (x > 0)
     test_backtrace(x - 1);
@@ -22,7 +18,6 @@
     backtrace(0, 0, 0);
   cprintf("leaving test_backtrace %d\n", x);
 }
->>>>>>> lab1
 
 void i386_init(void) {
   extern char edata[], end[];
@@ -41,18 +36,15 @@ void i386_init(void) {
   // Test the stack backtrace function (lab 1 only)
   test_backtrace(5);
 
-<<<<<<< HEAD
   // Lab 2 memory management initialization functions
   mem_init();
 
   // Drop into the kernel monitor.
   while (1)
     monitor(NULL);
-=======
   // Drop into the kernel monitor.
   while (1)
     monitor(NULL);
->>>>>>> lab1
 }
 
 /*
