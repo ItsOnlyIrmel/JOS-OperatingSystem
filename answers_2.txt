@@ -1,0 +1,38 @@
+--Lab 1, Vježba 7--
+Instrukcija
+  movl %eax, %cr0
+se nalazi na adresi 0x100025. Ukoliko u GDB-u postavimo breakpoint na tu adresu, a zatim provjerimo stanje 8 riječi (kao što je urađeno u Vježbi 6 Laba 1) na memoriji 0x00100000 pomoću komande 
+  x/8w 0x00100000
+vidjet ćemo da se tu nalaze vrijednosti:
+  (gdb) x/8w 0x00100000
+  0x100000:       0x1badb002      0x00000000      0xe4524ffe      0x7205c766
+  0x100010:       0x34000004      0x2000b812      0x220f0011      0xc0200fd8
+Ovo su zapravo prve instrukcije kernela.
+
+Koristeći istu GDB komandu za adresu 0xf0100000, dobijamo sljedeće:
+  (gdb) x/8w 0xf0100000
+  0xf0100000:     Cannot access memory at address 0xf0100000
+Dakle, nemamo pristup toj adresi. 
+
+Ukoliko se prebacimo na narednu instrukciju pomoću komande 'si', vrijednosti na adresi 0x00100000 ostaju iste, dok sada imamo pristup i adresi 0xf0100000 i tada dobijamo vrijednosti:
+  (gdb) x/8w 0xf0100000
+  0xf0100000:     0x1badb002      0x00000000      0xe4524ffe      0x7205c766
+  0xf0100010:     0x34000004      0x2000b812      0x220f0011      0xc0200fd8
+Dakle, instrukcija 'movl' je prebacila vrijednosti sa adrese 0x00100000 na adresu 0xf0100010 te nam omogućila pristup istoj. U suštini, ovime nam je omogućeno straničenje na procesoru. 
+
+Poslije instrukcije 
+  movl %eax, %cr0
+uključeno je straničenje. Ako se ista instrukcija zakomentariše, straničenje se neće uključiti i prva instrukcija koja će crashirati qemu je:
+  movl	$0x0,%ebp
+zato što sa instrukcijom prije programski brojač skače na adresu 0xf010002c, te će je posmatrati kao fizičku adresu, koja neće biti dostupna u RAM-u.
+
+-LAB 2-
+
+--Vježba 3--
+Poznato je da JOS može da diferencira 2 sinonima za tipove adresa koje se manipuliraju, uintptr_t i physaddr_t. JOS može da smisleno dereferencira samo tip uintptr_t tako što ga casta u pointer tip. Ovo ne može da uradi sa physaddr_t. U kodu se nalazi:
+  	char* value = return_a_pointer();
+    *value = 10;
+Sa varijablom value se asocira funkcija koja vraća pointer. U sljedećem koraku taj pointer se dereferencira i dodjeljuje mu se vrijednost 10. Dakle, uz pretpostavku da se dati kod uspješno kompajlira, to znači da je JOS uspješno uspio dereferencirati adresu, a to je u JOS-u moguće samo za adrese uintptr_t tipa. Dakle, mystery_t je uintptr_t. 
+U slučaju da kernel poznaje samo fizičku adresu, da bi u nju pisao i iz nje čitao, on će je opet morati pretvoriti u virtuelnu. U fajlu pmap.c, funkcija check_va2pa koristi uintptr_t tip za argument va, koji predstavlja virtuelnu adresu. Dakle, iako tehničke razlike između ova dva tipa nema (oba su uint32_t), JOS će u ovakvom primjeru uvijek koristiti virtuelnu adresu za manipulaciju.
+
+
