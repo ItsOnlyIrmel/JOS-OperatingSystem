@@ -122,7 +122,7 @@ void mem_init(void) {
   i386_detect_memory();
 
   // Remove this line when you're ready to test this function.
-  panic("mem_init: This function is not finished\n");
+  // panic("mem_init: This function is not finished\n");
 
   //////////////////////////////////////////////////////////////////////
   // create initial page directory.
@@ -332,7 +332,20 @@ void page_decref(struct PageInfo *pp) {
 //
 pte_t *pgdir_walk(pde_t *pgdir, const void *va, int create) {
   // Fill this function in
-  return NULL;
+  int dir_index = PDX(va); // directory index
+  int tab_index = PTX(va); // table index
+  if (!(pgdir[dir_index] & PTE_P)) {
+    if (create) {
+      struct PageInfo *page = page_alloc(ALLOC_ZERO);
+      if (!page)
+        return NULL;
+      page->pp_ref++;
+      pgdir[dir_index] = page2pa(page) | PTE_P | PTE_U | PTE_W;
+    } else
+      return NULL;
+  }
+  pte_t *p = KADDR(PTE_ADDR(pgdir[dir_index]));
+  return p + tab_index;
 }
 
 //
@@ -349,6 +362,14 @@ pte_t *pgdir_walk(pde_t *pgdir, const void *va, int create) {
 static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
                             physaddr_t pa, int perm) {
   // Fill this function in
+  for (int i = 0; i < size / PGSIZE; ++i) {
+    pte_t *pte = pgdir_walk(pgdir, (void *)va, 1);
+    if (!pte)
+      panic("Out of memory, cause by boot_map_region");
+    *pte = pa | perm | PTE_P;
+    va += PGSIZE;
+    pa += PGSIZE;
+  }
 }
 
 //
@@ -378,6 +399,13 @@ static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
 //
 int page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm) {
   // Fill this function in
+  pte_t *pte = pgdir_walk(pgdir, va, 1);
+  if (!pte)
+    return -E_NO_MEM;
+  pp->pp_ref++;
+  if (*pte & PTE_P)
+    page_remove(pgdir, va);
+  *pte = page2pa(pp) | perm | PTE_P;
   return 0;
 }
 
@@ -394,7 +422,12 @@ int page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm) {
 //
 struct PageInfo *page_lookup(pde_t *pgdir, void *va, pte_t **pte_store) {
   // Fill this function in
-  return NULL;
+  pte_t *pte = pgdir_walk(pgdir, va, 0);
+  if (!pte || !(*pte & PTE_P))
+    return NULL;
+  if (pte_store)
+    *pte_store = pte;
+  return pa2page(PTE_ADDR(*pte));
 }
 
 //
@@ -414,6 +447,13 @@ struct PageInfo *page_lookup(pde_t *pgdir, void *va, pte_t **pte_store) {
 //
 void page_remove(pde_t *pgdir, void *va) {
   // Fill this function in
+  pte_t *pte;
+  struct PageInfo *page = page_lookup(pgdir, va, &pte);
+  if (!page || !(*pte & PTE_P))
+    return;
+  page_decref(page);
+  *pte = 0;
+  tlb_invalidate(pgdir, va);
 }
 
 //
