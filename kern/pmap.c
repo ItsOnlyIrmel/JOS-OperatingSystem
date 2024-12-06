@@ -249,8 +249,8 @@ void page_init(void) {
   // Change the code to reflect this.
   // NB: DO NOT actually touch the physical memory corresponding to
   // free pages!
-  size_t i;
-  for (i = 1; i < npages_basemem; i++) {
+  size_t i = 1;
+  for (; i < npages_basemem; i++) {
     pages[i].pp_ref = 0;
     pages[i].pp_link = page_free_list;
     page_free_list = &pages[i];
@@ -283,9 +283,9 @@ struct PageInfo *page_alloc(int alloc_flags) {
   // Fill this function in
   if (!page_free_list)
     return NULL;
-
   struct PageInfo *fpl = page_free_list;
   page_free_list = page_free_list->pp_link;
+  fpl->pp_link = NULL;
   if (alloc_flags & ALLOC_ZERO)
     memset(page2kva(fpl), 0, PGSIZE);
   return fpl;
@@ -374,7 +374,7 @@ static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
   for (i = 0; i < size / PGSIZE; ++i, va += PGSIZE, pa += PGSIZE) {
     pte_t *pte = pgdir_walk(pgdir, (void *)va, 1);
     if (!pte)
-      panic("Out of memory, cause by boot_map_region");
+      panic("Out of memory, caused by boot_map_region");
     *pte = pa | perm | PTE_P;
   }
 }
@@ -406,8 +406,7 @@ static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
 //
 int page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm) {
   // Fill this function in
-  va = ROUNDDOWN(va, PGSIZE);
-  perm = PGOFF(perm);
+  va = ROUNDDOWN(va, PGSIZE); // alligning
   pte_t *pte = pgdir_walk(pgdir, va, 1);
   if (!pte)
     return -E_NO_MEM;
