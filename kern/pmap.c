@@ -168,6 +168,7 @@ void mem_init(void) {
   //      (ie. perm = PTE_U | PTE_P)
   //    - pages itself -- kernel RW, user NONE
   // Your code goes here:
+  boot_map_region(kern_pgdir, UPAGES, PTSIZE, PADDR(pages), PTE_U);
 
   //////////////////////////////////////////////////////////////////////
   // Use the physical memory that 'bootstack' refers to as the kernel
@@ -180,6 +181,8 @@ void mem_init(void) {
   //       overwrite memory.  Known as a "guard page".
   //     Permissions: kernel RW, user NONE
   // Your code goes here:
+  boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE, KSTKSIZE, PADDR(bootstack),
+                  PTE_W);
 
   //////////////////////////////////////////////////////////////////////
   // Map all of physical memory at KERNBASE.
@@ -189,6 +192,7 @@ void mem_init(void) {
   // we just set up the mapping anyway.
   // Permissions: kernel RW, user NONE
   // Your code goes here:
+  boot_map_region(kern_pgdir, KERNBASE, (size_t)(0 - KERNBASE), 0, PTE_W);
 
   // Check that the initial page directory has been set up correctly.
   check_kern_pgdir();
@@ -277,14 +281,14 @@ void page_init(void) {
 // Hint: use page2kva and memset
 struct PageInfo *page_alloc(int alloc_flags) {
   // Fill this function in
-  if (page_free_list) {
-    struct PageInfo *fpl = page_free_list;
-    page_free_list = page_free_list->pp_link;
-    if (alloc_flags & ALLOC_ZERO)
-      memset(page2kva(fpl), 0, PGSIZE);
-    return fpl;
-  }
-  return 0;
+  if (!page_free_list)
+    return NULL;
+
+  struct PageInfo *fpl = page_free_list;
+  page_free_list = page_free_list->pp_link;
+  if (alloc_flags & ALLOC_ZERO)
+    memset(page2kva(fpl), 0, PGSIZE);
+  return fpl;
 }
 
 //
@@ -295,6 +299,10 @@ void page_free(struct PageInfo *pp) {
   // Fill this function in
   // Hint: You may want to panic if pp->pp_ref is nonzero or
   // pp->pp_link is not NULL.
+  if (!pp)
+    panic("page_free: no page found\n");
+  if (pp->pp_ref)
+    panic("page_free : page still in use\n");
   pp->pp_link = page_free_list;
   page_free_list = pp;
 }
@@ -362,13 +370,12 @@ pte_t *pgdir_walk(pde_t *pgdir, const void *va, int create) {
 static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
                             physaddr_t pa, int perm) {
   // Fill this function in
-  for (int i = 0; i < size / PGSIZE; ++i) {
+  int i;
+  for (i = 0; i < size / PGSIZE; ++i, va += PGSIZE, pa += PGSIZE) {
     pte_t *pte = pgdir_walk(pgdir, (void *)va, 1);
     if (!pte)
       panic("Out of memory, cause by boot_map_region");
     *pte = pa | perm | PTE_P;
-    va += PGSIZE;
-    pa += PGSIZE;
   }
 }
 
@@ -399,6 +406,8 @@ static void boot_map_region(pde_t *pgdir, uintptr_t va, size_t size,
 //
 int page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm) {
   // Fill this function in
+  va = ROUNDDOWN(va, PGSIZE);
+  perm = PGOFF(perm);
   pte_t *pte = pgdir_walk(pgdir, va, 1);
   if (!pte)
     return -E_NO_MEM;
