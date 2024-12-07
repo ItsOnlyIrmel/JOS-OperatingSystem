@@ -49,3 +49,52 @@ Za strukturu PageInfo će to biti 512KB, ukoliko je dostupno 256MB memorije. Ove
 	jmp	*%eax
 Kod se upješno izvršavao i na nižem EIP-u zato što je pomoću entrypgdir prvi okvir fizičkog adresnog prostora mapiran na 2 stranice u virutelnom adresnom prostoru (na nultu i 512. odnosno na adresu 2GB). Tranzicija sa niskog na viši EIP je potrebna zato što je C kod iz entrypgdir.c linkan da radi sa adresom iznad 2GB. A za par instrukcija iz entry.S i za uspostavljanje početnog straničenja je potrebno da prvi okvir bude mapiran i u prvu stranicu virtuelnog adresnog prostora.
 
+--Challenge--
+Dakle, hoću da za datu adresu (ili opseg) ispišem odnosno promijenim određene informacije. Za početak, potrebno je adresu, koja je heksadecimalni broj, pretvoriti u cijeli broj. Adresu dobijamo kao string. Da bismo string pretvorili u cijeli broj, potrebno je od stringa oduzeti ASCII vrijednost nule. To će raditi funkcija hex_to_int.
+
+Napravio sam posebnu funkciju koja će printati page table entry i određene bite za permisiju.
+Funkcija showmappings će koristiti početak i kraj adrese unutar čijeg opsega će se prikazati informacije o mapiranju. Prvo će se početak i kraj opsega pomoću funkcije hex_to_int pretvoriti u brojeve. Tu koristim drugi parametar funkcije koji predstavlja niz pointera na stringove, koji predstavljaju početak i kraj opsega adresa. Zatim pomoću funkcije pgdir_walk će se provjeriti da li za tu adresu postoji PTE (pomoću sličnog mehanizma koji je korišten u svim funkcijama za paging na ovom labu). Ako postoji, ispisat će se permisije PTE-a pomoću funkcije print_pte. Prvi argument funkcije je ime komande, u ovom slučaju showmappings. Poziva se na sljedeći način:
+  showmappings pocetak_opsega kraj_opsega
+Ukoliko se ne proslijede ova argumenta, odnosno ako je prvi argument 'command' = 1, tada će se ispisati uputa kako se funkcija koristi. Primjer poziva:
+
+  K> showmappings
+  How to use: showmappings 0xbegin_addr 0xend_addr
+  K>
+
+
+  K> showmappings 0xf0000000 0xf000a000
+  Begin: f0000000, End: f000a000
+  Page f0000000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0001000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0002000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0003000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0004000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0005000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0006000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0007000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0008000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0009000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f000a000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  K>
+
+Funkcija set_pm postavlja nove permisije na zadanu adresu. Koristi iste argumente kao i prethodna funkcija. 
+Na isti način se pronalazi cjelobrojna reprezentacija adresa te postojanje potrebnog PTE-a. Ukoliko je treći proslijeđeni argument niza pointera na stringove P ili U ili W, kreira se prob sa odgovarajućim bitom postavljenim na 1. Ukoliko je drugi argument 0, svi biti se restartuju, a ako je 1, prethodno napravljeni biti u varijabli perm se apliciaju na dati pte. Upotreba je sljedeća:
+  setpm adresa set_reset_bit bit_permisije_koja_se_mijenja
+Ukoliko se ne proslijede svi argumenti, funkcija će kao i prethodna ispisati uputu za korištenje. Primjer poziva:
+  
+  K> showmappings 0xf00a0000 0xf00a0000
+  Begin: f00a0000, End: f00a0000
+  Page f00a0000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  K>
+
+
+  K> setpm 0xf00a0000 1 U
+  f00a0000 after set_pm: PTE_P: 1, PTE_U: 4, PTE_W: 2
+  K>
+
+
+  K> setpm 0xf00a0000 0 W
+  f00a0000 after set_pm: PTE_P: 1, PTE_U: 4, PTE_W: 0
+  K>
+
+

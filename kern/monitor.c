@@ -21,10 +21,14 @@ struct Command {
   int (*func)(int argc, char **argv, struct Trapframe *tf);
 };
 
+int showmappings(int, char **, struct Trapframe *);
+int set_pm(int, char **, struct Trapframe *);
 static struct Command commands[] = {
     {"help", "Display this list of commands", mon_help},
     {"kerninfo", "Display information about the kernel", mon_kerninfo},
-    {"backtrace", "Display stack backtrace", backtrace}};
+    {"backtrace", "Display stack backtrace", backtrace},
+    {"showmappings", "Show mapped pages permisions", showmappings},
+    {"setpm", "Sets permissions of selected pages", set_pm}};
 
 /***** Implementations of basic kernel monitor commands *****/
 
@@ -145,3 +149,67 @@ void monitor(struct Trapframe *tf) {
         break;
   }
 }
+
+uint32_t hex_to_int(char *c) {
+  uint32_t ret = 0;
+  c += 2; // To skip '0x' in hex number
+  while (*c) {
+    if (*c >= 'a')
+      *c = *c - 'a' + '0' + 10; // convert hex [a,f] to [10, 15].
+    ret = (ret << 4) + *c -
+          '0'; // Converting string to  int using ASCII representations
+               // (shifting left so I can add new 4 numbers).
+
+    ++c;
+  }
+  return ret;
+}
+
+void print_pte(pte_t *pte) {
+  cprintf("PTE_P: %x, PTE_U: %x, PTE_W: %x\n", *pte & PTE_P, *pte & PTE_U,
+          *pte & PTE_W);
+}
+
+int showmappings(int command, char **addresses, struct Trapframe *tf) {
+  if (command == 1) {
+    cprintf("How to use: showmappings 0xbegin_addr 0xend_addr\n");
+    return 0;
+  }
+  uint32_t begin = hex_to_int(addresses[1]);
+  uint32_t end = hex_to_int(addresses[2]);
+  for (; begin <= end; begin += PGSIZE) { // Iterating from begin to end address
+    pte_t *pte = pgdir_walk(kern_pgdir, (void *)begin, 1);
+    if (!pte)
+      panic("Out of memory, caused by boot_map_region");
+    if (*pte & PTE_P) {
+      cprintf("Page %x: ", begin);
+      print_pte(pte);
+    } else
+      cprintf("Page %x does not exist\n", begin);
+  }
+  return 0;
+}
+
+int set_pm(int command, char **addresses, struct Trapframe *tf) {
+  if (command == 1) {
+    cprintf("How to use: setpm 0xaddr [1 for set, 0 for clear] [P|U|W]\n");
+    return 0;
+  }
+  uint32_t addr = hex_to_int(addresses[1]);
+  pte_t *pte = pgdir_walk(kern_pgdir, (void *)addr, 1);
+  uint32_t perm = 0;
+  if (addresses[3][0] == 'P')
+    perm = PTE_P;
+  if (addresses[3][0] == 'U')
+    perm = PTE_U;
+  if (addresses[3][0] == 'W')
+    perm = PTE_W;             // set perm that will be applied to pte
+  if (addresses[2][0] == '0') // reset permissions
+    *pte = *pte & ~perm;
+  else
+    *pte = *pte | perm;
+  cprintf("Page %x: ", addr);
+  print_pte(pte);
+  return 0;
+}
+// Detailed explanation of the 4 functions above is in answers_2.txt
