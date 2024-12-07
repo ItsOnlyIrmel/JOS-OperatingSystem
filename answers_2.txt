@@ -35,4 +35,17 @@ Poznato je da JOS može da diferencira 2 sinonima za tipove adresa koje se manip
 Sa varijablom value se asocira funkcija koja vraća pointer. U sljedećem koraku taj pointer se dereferencira i dodjeljuje mu se vrijednost 10. Dakle, uz pretpostavku da se dati kod uspješno kompajlira, to znači da je JOS uspješno uspio dereferencirati adresu, a to je u JOS-u moguće samo za adrese uintptr_t tipa. Dakle, mystery_t je uintptr_t. 
 U slučaju da kernel poznaje samo fizičku adresu, da bi u nju pisao i iz nje čitao, on će je opet morati pretvoriti u virtuelnu. U fajlu pmap.c, funkcija check_va2pa koristi uintptr_t tip za argument va, koji predstavlja virtuelnu adresu. Dakle, iako tehničke razlike između ova dva tipa nema (oba su uint32_t), JOS će u ovakvom primjeru uvijek koristiti virtuelnu adresu za manipulaciju.
 
+--Vježba 5--
+5.2) Page Directory Entryji od rednog broja 0 do 955 nisu mapirani. 956. PDE (adresa 0xef000000) sadrži page table za strukturu Page. 957. PDE (adresa 0xef400000) sadrži informacije o trenutnom page tableu. 958. PDE (adresa 0xef800000) sadrži page table od kernel stacka. 959. PDE nije mapiran. 960. PDE (adresa 0xf0000000) sadrži page table za prva 4MB fizičke memorije. Do 1021. PDE-a nijedan PDE nije mapiran. 1022. PDE (adresa 0xff800000) sadrži page table za fizičku memoriju od 4088MB do 4092MB, odnosno za drugih najviših 4MB fizičke memorije. Posljednji PDE, sa adresom 0xffc00000 sadrži page table za mapiranje najviših 4MB fizičke memorije.
+
+5.3) User programi (aplikacije) neće moći pristupiti kernel memoriji u istom virtuelnom prostoru zato što stranice koje sadrže aplikacije nemaju setovan bit PTE_U na 1. Current Privilege Level (CPL) biti za aplikacije su 3. Za kernel memoriju su 0. Prije pristupa kernel memoriji, MMU provjerava RPL(Requested Privilege Level) i ukoliko on nije 0 (što je slučaj sa aplikacijama), bit će uzrokovan page fault. 
+
+5.4) Na osnovu uputa iz fajla kern/pmap.h, JOS doseže maksimalnu fizičku memoriju od 256MB. JOS mapira svu svoju fizičku memoriju na virtuelnoj adresi iznad KERNBASE.
+
+5.5) Overhead će se pojaviti kada više ne bude slobodnih PDE-ova.
+Za strukturu PageInfo će to biti 512KB, ukoliko je dostupno 256MB memorije. Overhead za page directory će biti 4KB, i za svaki page table (ima ih 1024) po 4KB. Dakle, 512KB + 4KB + 4096KB = 4612KM odnosno nešto više od 4MB.
+
+5.6) EIP se prebacuje na adresu iznad KERNBASE kada se izvrši instrukcija sa 6 EIP se prebacuje na adresu iznad KERNBASE kada se izvrši instrukcija sa 68. linije fajla kern/entry.S:
+	jmp	*%eax
+Kod se upješno izvršavao i na nižem EIP-u zato što je pomoću entrypgdir prvi okvir fizičkog adresnog prostora mapiran na 2 stranice u virutelnom adresnom prostoru (na nultu i 512. odnosno na adresu 2GB). Tranzicija sa niskog na viši EIP je potrebna zato što je C kod iz entrypgdir.c linkan da radi sa adresom iznad 2GB. A za par instrukcija iz entry.S i za uspostavljanje početnog straničenja je potrebno da prvi okvir bude mapiran i u prvu stranicu virtuelnog adresnog prostora.
 
