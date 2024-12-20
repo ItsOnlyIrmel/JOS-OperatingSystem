@@ -1,0 +1,104 @@
+  -- Vježba 2 --
+QEMU postavlja registar $cs na adresu 0xf000, a registar $eip na adresu 0xfff0. 
+Pomoću formule 16 * cs + eip (pošto je procesor u ovom trenutku u real modu, što znači da radi u 16 bita)
+određuje se prva fizička adresa, gdje se nalazi prva instrukcija, a to je jump instrukcija na lokaciju 0xe05b.
+Zatim se pomoću operacije xor vrijednost registra $ax postavlja na nulu, a onda pomoću njega i ostali segmentni registri. 
+BIOS završava sa radom učitavanjem prvog sektora (512 B) sa diska.
+
+  --Vježba 3--
+Boot loader ima zadatak da prebaci mode rada procesora iz real u protected.
+Instrukcija koja uzrokuje to je:
+  ljmp    $PROT_MODE_CSEG, $protcseg
+Dakle, inicijalizira se registar gdtr tako da pokazuje na globalnu tabelu sa deskriptorima segmenata.
+Konkretno, prije jump instrukcije se nulti bit kontrolnog registra %cr0 mijenja sa nule na jedinicu. 
+Zadnja instrukcija boot loadera u main.c je:
+  ((void (*)(void)) (ELFHDR->e_entry))();
+a u boot.asm je:
+  call *0x10018
+Prva instrukcija kernela se nalazi na adresi 0x0010000c i to je:
+  movw   $0x1234,0x472
+Boot loader čita ELF header kernela gdje se nalazi informacija koliko programskih segmenata treba da učita. 
+
+  --Vježba 5--
+Prva instrukcija koja bi 'pokvarila' boot loader jeste funkcija:
+  ljmp    $PROT_MODE_CSEG, $protcseg
+zato što bi linkana adresa, ukoliko se promijeni, vodila na drugo mjesto.
+
+  --Vježba 6--
+Prilikom ulaska BIOS-a u boot loader, vrijednosti na adresi 0x00100000 su sve nule. U trenutku kada boot loader ulazi u kernel, tu se nalaze druge vrijednosti jer se počinje učitavati text sekcija kernela.
+
+  --Vježba 7--
+Poslije instrukcije 
+  movl %eax, %cr0
+uključeno je straničenje. Ako se ista instrukcija zakomentariše, straničenje se neće uključiti i prva instrukcija koja će crashirati qemu je:
+  movl	$0x0,%ebp
+zato što sa instrukcijom prije programski brojač skače na adresu 0xf010002c, te će je posmatrati kao fizičku adresu, koja neće biti dostupna u RAM-u.
+
+  --Vježba 8--
+8.1) Fajl console.c exportuje funkcije cputchar, getchar i iscons. Fajl printf.c poziva funkciju vprintfmt iz fajla printfmt.c pri čemu koristi cputchar kao argument.
+
+8.2) Dati kod iz fajla console.c predstavlja prebacivanje jednog reda dole kada se ekran napuni tekstom. Provjerava se da li trenutna pozicija ekrana premašila veličinu ekrana. Ukoliko jeste, trenutni ekran se kopira bez prvog reda u novi ekran gdje je zadnji red prazan.
+
+8.3) 
+U pozivu funkcije cprintf(), fmt pokazuje na string koji predstavlja format ispisa, a ap pokazuje na argumente nakon stringa za format.
+Dodavanjem zadatog koda u funkciju monitor, u fajlu monitor.c, upotrebom GDB-a dobijaju se sljedeće informacije o pozivima funkcija cons_putc, va_arg i vcprintf:
+  vcprintf (fmt=0xf0101ad2 "x %d, y %x, z %d\n", ap=0xf0115f64 "\001")
+  cons_putc (c=120)
+  cons_putc (c=32)
+  va_arg(*ap, int)
+  Hardware watchpoint 4: ap
+  Old value = 0xf0115f64 "\001"
+  New value = 0xf0115f68 "\003"
+  cons_putc (c=49)
+  cons_putc (c=44)
+  cons_putc (c=32)
+  cons_putc (c=121)
+  cons_putc (c=32)
+  va_arg(*ap, int)
+  Hardware watchpoint 4: ap
+  Old value = 0xf0115f68 "\003"
+  New value = 0xf0115f6c "\004"
+  cons_putc (c=51)
+  cons_putc (c=44)
+  cons_putc (c=32)
+  cons_putc (c=122)
+  cons_putc (c=32)
+  va_arg(*ap, int)
+  Hardware watchpoint 4: ap
+  Old value = 0xf0115f6c "\004"
+  New value = 0xf0115f70 "T\034\020?\214_\021??\027\020??_\021??\027\020?_\021?_\021?"
+  cons_putc (c=52)
+  cons_putc (c=10)
+
+8.4)  unsigned int i = 0x00646c72;
+      cprintf("H%x Wo%s", 57616, &i);
+Dati kod ispisuje He110 World. Prvi argument koji se veže za string %x je 57616, što u hex formatu glasi: 0xe110. Drugi argument za string format %s je i. Njegova ASCII vrijednost je 0x00646c72. Pošto je u pitanju string, bit će ispisano "rld", zato što će se 0x72 castati u slovo r, 0x6c u slovo l, 0x64 u slovo d, a 0x00 će predstavljati kraj stringa. 
+Za big-endian, broj 57616 se ne treba mijenjati, dok 'i' treba. Pošto big-endian sprema najviši bit u najnižu adresu, da bi proizveli isti rezultat kao i u little-endianu, i treba biti 0x726c6400.
+
+8.5)  cprintf("x=%d y=%d", 3);  
+Sljedeći kod kada je izvršen, pošto nije proslijeđen drugi argument, iza 'y=' će se ispisati 4 bajta iz steka koji se nalaze iznad 4 bajta koji predstavljaju prvi argument print funkcije, odnosno broja 3.
+
+8.6) Ako bi GCC promijenio konvenciju pushanja argumenata u redoslijedu, rješenje bi bilo da se poslije zadnjeg argumenta proslijedi još jedan cijeli broj koji bi označavao broj argumenata.
+
+
+  --Vježba 9--
+Kernel stek počinje na adresi 0xf0116000 pomoću instrukcije 
+  mov    $0xf0116000,%esp
+u entry.S fajlu.
+Memorija za stek se rezerviše pomoću asemblerske direktive u istom fajlu pomoću:
+	.space		KSTKSIZE
+Stek pointer se postavlja na kraj ovog dijela memorije te raste prema dole.
+
+  --Vježba 10--
+Svaki poziv funkcije test_backtrace uzrokuje pushanje 8 32bitnih riječi na stek, a to su riječi:
+  return address
+  saved ebp
+  saved ebx
+  abandoned
+  abandoned
+  abandoned
+  abandoned
+  var x for calling next test_backtrace
+ 
+
+
