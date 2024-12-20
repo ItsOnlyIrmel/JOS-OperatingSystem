@@ -27,7 +27,8 @@ int set_pm(int, char **, struct Trapframe *);
 static struct Command commands[] = {
     {"help", "Display this list of commands", mon_help},
     {"kerninfo", "Display information about the kernel", mon_kerninfo},
-    {"backtrace", "Display stack backtrace", backtrace},
+    {"backtrace", "Display stack backtrace", mon_backtrace},
+    {"p_backtrace", "Display previous backtrace", p_backtrace},
     {"showmappings", "Show mapped pages permisions", showmappings},
     {"setpm", "Sets permissions of selected pages", set_pm}};
 
@@ -70,7 +71,7 @@ int mon_backtrace(int argc, char **argv, struct Trapframe *tf) {
   return 0;
 }
 
-int backtrace(int argc, char **argv, struct Trapframe *tf) {
+int p_backtrace(int argc, char **argv, struct Trapframe *tf) {
   uint32_t *ebp = (uint32_t *)read_ebp();
   cprintf("Stack backtrace:\n");
   while (ebp) {
