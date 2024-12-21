@@ -147,7 +147,10 @@ void mem_init(void) {
   // to initialize all fields of each struct PageInfo to 0.
   // Your code goes here:
   pages = (struct PageInfo *)boot_alloc(sizeof(struct PageInfo) * npages);
-  //////////////////////////////////////////////////////////////////////
+ 	//////////////////////////////////////////////////////////////////////
+	// Make 'envs' point to an array of size 'NENV' of 'struct Env'.
+	// LAB 3: Your code here.
+envs = (struct Env *) boot_alloc(sizeof(struct Env)*NENV); //////////////////////////////////////////////////////////////////////
   // Now that we've allocated the initial kernel data structures, we set
   // up the list of free physical pages. Once we've done so, all further
   // memory management will go through the page_* functions. In
@@ -159,17 +162,6 @@ void mem_init(void) {
   check_page_alloc();
   check_page();
 
-	//////////////////////////////////////////////////////////////////////
-	// Make 'envs' point to an array of size 'NENV' of 'struct Env'.
-	// LAB 3: Your code here.
-envs = (struct Env *) boot_alloc(sizeof(struct Env)*NENV);
-	//////////////////////////////////////////////////////////////////////
-	// Now that we've allocated the initial kernel data structures, we set
-	// up the list of free physical pages. Once we've done so, all further
-	// memory management will go through the page_* functions. In
-	// particular, we can now map memory using boot_map_region
-	// or page_insert
-	page_init();
   //////////////////////////////////////////////////////////////////////
   // Now we set up virtual memory
 
@@ -181,7 +173,14 @@ envs = (struct Env *) boot_alloc(sizeof(struct Env)*NENV);
   //    - pages itself -- kernel RW, user NONE
   // Your code goes here:
   boot_map_region(kern_pgdir, UPAGES, PTSIZE, PADDR(pages), PTE_U);
-
+	//////////////////////////////////////////////////////////////////////
+	// Map the 'envs' array read-only by the user at linear address UENVS
+	// (ie. perm = PTE_U | PTE_P).
+	// Permissions:
+	//    - the new image at UENVS  -- kernel R, user R
+	//    - envs itself -- kernel RW, user NONE
+	// LAB 3: Your code here.
+boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U);
   //////////////////////////////////////////////////////////////////////
   // Use the physical memory that 'bootstack' refers to as the kernel
   // stack.  The kernel stack grows down from virtual address KSTACKTOP.
@@ -206,25 +205,6 @@ envs = (struct Env *) boot_alloc(sizeof(struct Env)*NENV);
   // Your code goes here:
   boot_map_region(kern_pgdir, KERNBASE, (size_t)(0 - KERNBASE), 0, PTE_W);
 
-	//////////////////////////////////////////////////////////////////////
-	// Map the 'envs' array read-only by the user at linear address UENVS
-	// (ie. perm = PTE_U | PTE_P).
-	// Permissions:
-	//    - the new image at UENVS  -- kernel R, user R
-	//    - envs itself -- kernel RW, user NONE
-	// LAB 3: Your code here.
-boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U);
-	//////////////////////////////////////////////////////////////////////
-	// Use the physical memory that 'bootstack' refers to as the kernel
-	// stack.  The kernel stack grows down from virtual address KSTACKTOP.
-	// We consider the entire range from [KSTACKTOP-PTSIZE, KSTACKTOP)
-	// to be the kernel stack, but break this into two pieces:
-	//     * [KSTACKTOP-KSTKSIZE, KSTACKTOP) -- backed by physical memory
-	//     * [KSTACKTOP-PTSIZE, KSTACKTOP-KSTKSIZE) -- not backed; so if
-	//       the kernel overflows its stack, it will fault rather than
-	//       overwrite memory.  Known as a "guard page".
-	//     Permissions: kernel RW, user NONE
-	// Your code goes here:
   // Check that the initial page directory has been set up correctly.
   check_kern_pgdir();
 

@@ -119,7 +119,7 @@ env_init(void)
 for (int i = NENV-1; i>=0; --i){
 envs[i].env_id = 0;
 envs[i].env_link = env_free_list;
-env_free_list - envs + i;
+env_free_list = envs + i;
 }
 	// Per-CPU part of the initialization
 	env_init_percpu();
@@ -273,6 +273,14 @@ region_alloc(struct Env *e, void *va, size_t len)
 	//   'va' and 'len' values that are not page-aligned.
 	//   You should round va down, and round (va + len) up.
 	//   (Watch out for corner-cases!)
+  void *begin = ROUNDDOWN(va, PGSIZE);
+  void *end = ROUNDUP(va+len, PGSIZE);
+  for(;begin < end; begin+=PGSIZE){
+  struct PageInfo *page = page_alloc(0);
+  if(!page)
+    panic("region_alloc: page not allocated");
+  page_insert(e->env_pgdir, page, begin, PTE_W | PTE_U);
+  }
 }
 
 //
@@ -329,11 +337,30 @@ load_icode(struct Env *e, uint8_t *binary)
 	//  What?  (See env_run() and env_pop_tf() below.)
 
 	// LAB 3: Your code here.
+struct Elf *eheader = (struct Elf *) binary;
+struct Proghdr *ph, *eph;
+if(eheader->e_magic != ELF_MAGIC)
+  panic("File is not ELF");
+ph = (struct Proghdr *) ((uint8_t *) eheader + eheader->e_phoff);
+eph = ph + eheader->e_phnum;
 
+lcr3(PADDR(e->env_pgdir));
+
+for(;ph < eph; ph++){
+if(ph->p_type == ELF_PROG_LOAD){
+region_alloc(e, (void *)ph->p_va, ph->p_memsz);
+memset((void *)ph->p_va, 0, ph->p_memsz);
+memcpy((void *)ph->p_va, binary + ph->p_offset, ph->p_filesz);
+}
+}
+
+lcr3(PADDR(kern_pgdir));
+e->env_tf.tf_eip = eheader->e_entry;
 	// Now map one page for the program's initial stack
 	// at virtual address USTACKTOP - PGSIZE.
 
 	// LAB 3: Your code here.
+region_alloc(e, (void *)(USTACKTOP - PGSIZE), PGSIZE);
 }
 
 //
@@ -347,6 +374,9 @@ void
 env_create(uint8_t *binary, enum EnvType type)
 {
 	// LAB 3: Your code here.
+struct Env *e;
+env_alloc(&e, 0);
+load_icode(e, binary);
 }
 
 //
@@ -463,7 +493,13 @@ env_run(struct Env *e)
 	//	e->env_tf to sensible values.
 
 	// LAB 3: Your code here.
-
-	panic("env_run not yet implemented");
+if(e->env_status == ENV_RUNNING)
+  e->env_status = ENV_RUNNABLE;
+curenv = e;
+e->env_status = ENV_RUNNING;
+e->env_runs++;
+lcr3(PADDR(e->env_pgdir));
+env_pop_tf(&e->env_tf);
+	// panic("env_run not yet implemented");
 }
 
