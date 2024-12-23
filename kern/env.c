@@ -117,6 +117,7 @@ env_init(void)
 	// Set up envs array
 	// LAB 3: Your code here.
 for (int i = NENV-1; i>=0; --i){
+envs[i].env_status = ENV_FREE;
 envs[i].env_id = 0;
 envs[i].env_link = env_free_list;
 env_free_list = envs + i;
@@ -353,14 +354,13 @@ memset((void *)ph->p_va, 0, ph->p_memsz);
 memcpy((void *)ph->p_va, binary + ph->p_offset, ph->p_filesz);
 }
 }
-
-lcr3(PADDR(kern_pgdir));
 e->env_tf.tf_eip = eheader->e_entry;
 	// Now map one page for the program's initial stack
 	// at virtual address USTACKTOP - PGSIZE.
 
 	// LAB 3: Your code here.
 region_alloc(e, (void *)(USTACKTOP - PGSIZE), PGSIZE);
+lcr3(PADDR(kern_pgdir));
 }
 
 //
