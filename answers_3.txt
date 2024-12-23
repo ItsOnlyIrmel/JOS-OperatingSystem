@@ -1,0 +1,14 @@
+Part A
+Exercise 4
+
+Q1)
+Postoje 2 razloga upotrebe individualnih hendlera:
+- Da bi se na stack poslao odgovarajući error code prilikom tretiranja prekida.
+- Da bi se postavile odgovarajuće permisije za svaki hendler. Neki prekidi će biti pozvani u kernel, a neki u user modu. Kako bi se održao integritet oba moda procesora, za svaki hendler se definišu individualne permisije. Ako bi svi prekidi bili dostavljeni istom hendleru, on ne bi mogao diferencirati razliku između različitih nivoa privilegije za svaki prekid. 
+
+Q2)
+Nisam morao uraditi ništa dodatno. Komanda:
+  int $14
+poziva prekid pod brojem 13, što je 'general protection fault'. Uzrokovan je zato što je prekid pob brojem 13 rezervisan samo za pozive iz kernel moda (CPL=0), a mi ga pozivamo iz user moda. Ukoliko bi bilo omogućeno pozivati ovaj prekid i iz user moda, prekid postaje maliciozan, zbog mogućnosti da se zloupotrijebi njegov pozov, naprimjer pozivanje page fault handlera sve dok ne nestane memorije na datom računaru.
+
+
