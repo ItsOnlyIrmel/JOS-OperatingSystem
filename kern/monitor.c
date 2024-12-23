@@ -144,7 +144,9 @@ void monitor(struct Trapframe *tf) {
   cprintf("x=%d y=%d\n", 3);
   cprintf("--------------------------------------------\n");
   cprintf("Type '%khelp%k' for a list of commands.\n", 0x0400, 0x0700);
-  while (1) {
+  if (tf != NULL)
+		print_trapframe(tf);
+while (1) {
     buf = readline("K> ");
     if (buf != NULL)
       if (runcmd(buf, tf) < 0)
