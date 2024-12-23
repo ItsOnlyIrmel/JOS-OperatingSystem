@@ -11,4 +11,13 @@ Nisam morao uraditi ništa dodatno. Komanda:
   int $14
 poziva prekid pod brojem 13, što je 'general protection fault'. Uzrokovan je zato što je prekid pob brojem 13 rezervisan samo za pozive iz kernel moda (CPL=0), a mi ga pozivamo iz user moda. Ukoliko bi bilo omogućeno pozivati ovaj prekid i iz user moda, prekid postaje maliciozan, zbog mogućnosti da se zloupotrijebi njegov pozov, naprimjer pozivanje page fault handlera sve dok ne nestane memorije na datom računaru.
 
+Q3)
+Da bi test za breakpoint prošao, potrebno je promijeniti nivo privilegija sa 0 na 3 u sljedečoj liniji koda unutar fajla kern/trapc:
+	SETGATE(idt[T_BRKPT], 0, GD_KT, &th_brkpt, 0);
+na:
+	SETGATE(idt[T_BRKPT], 0, GD_KT, &th_brkpt, 3);
 
+Ukoliko se to ne uradi, JOS će baciti general protection fault upravo zato što će traženi nivo privilegija biti 0 (tako je setovan u fajlu trap.c pomoću SETGATE). Kada promijenimo RPL sa 0 na 3, tom hendleru će se omogućiti pristup i iz user moda. 
+
+Q4)
+Ovi mehanizmi su prisutni radi zaštite integriteta i robusnosti kernela. Sprečavaju standardne korisnike da pristupaju određenim instrukcijama koje mogu biti zloupotrijebljene. 
