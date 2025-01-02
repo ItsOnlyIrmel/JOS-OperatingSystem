@@ -95,15 +95,15 @@ void trap_init(void) {
   /* SETGATE(idt[T_SIMDERR], 0, GD_KT, &th_simderr, 0); */
   /* SETGATE(idt[T_SYSCALL], 0, GD_KT, &th_syscall, 3); */
 
-// Challenge:
+  // Challenge:
   extern void (*handlers[])();
-	for (int i = 0; i <= 16; ++i)
-		if (i==T_BRKPT)
-			SETGATE(idt[i], 0, GD_KT, handlers[i], 3)
-		else if (i!=2 && i!=15) {
-			SETGATE(idt[i], 0, GD_KT, handlers[i], 0);
-		}
-	SETGATE(idt[48], 0, GD_KT, handlers[48], 3);
+  for (int i = 0; i <= 16; ++i)
+    if (i == T_BRKPT)
+      SETGATE(idt[i], 0, GD_KT, handlers[i], 3)
+    else if (i != 2 && i != 15) {
+      SETGATE(idt[i], 0, GD_KT, handlers[i], 0);
+    }
+  SETGATE(idt[48], 0, GD_KT, handlers[48], 3);
   // Per-CPU setup
   trap_init_percpu();
 }

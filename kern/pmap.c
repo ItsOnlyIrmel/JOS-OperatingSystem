@@ -6,8 +6,8 @@
 #include <inc/string.h>
 #include <inc/x86.h>
 
-#include <kern/kclock.h>
 #include <kern/env.h>
+#include <kern/kclock.h>
 #include <kern/pmap.h>
 
 // These variables are set by i386_detect_memory()
@@ -147,13 +147,13 @@ void mem_init(void) {
   // to initialize all fields of each struct PageInfo to 0.
   // Your code goes here:
   pages = (struct PageInfo *)boot_alloc(sizeof(struct PageInfo) * npages);
- 	//////////////////////////////////////////////////////////////////////
-	// Make 'envs' point to an array of size 'NENV' of 'struct Env'.
-	// LAB 3: Your code here.
-envs = (struct Env *) boot_alloc(sizeof(struct Env)*NENV); 
-memset(envs, 0, sizeof(struct Env) * NENV);
-//////////////////////////////////////////////////////////////////////
-                                                           ///
+  //////////////////////////////////////////////////////////////////////
+  // Make 'envs' point to an array of size 'NENV' of 'struct Env'.
+  // LAB 3: Your code here.
+  envs = (struct Env *)boot_alloc(sizeof(struct Env) * NENV);
+  memset(envs, 0, sizeof(struct Env) * NENV);
+  //////////////////////////////////////////////////////////////////////
+  ///
   // Now that we've allocated the initial kernel data structures, we set
   // up the list of free physical pages. Once we've done so, all further
   // memory management will go through the page_* functions. In
@@ -176,14 +176,14 @@ memset(envs, 0, sizeof(struct Env) * NENV);
   //    - pages itself -- kernel RW, user NONE
   // Your code goes here:
   boot_map_region(kern_pgdir, UPAGES, PTSIZE, PADDR(pages), PTE_U);
-	//////////////////////////////////////////////////////////////////////
-	// Map the 'envs' array read-only by the user at linear address UENVS
-	// (ie. perm = PTE_U | PTE_P).
-	// Permissions:
-	//    - the new image at UENVS  -- kernel R, user R
-	//    - envs itself -- kernel RW, user NONE
-	// LAB 3: Your code here.
-boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U | PTE_P);
+  //////////////////////////////////////////////////////////////////////
+  // Map the 'envs' array read-only by the user at linear address UENVS
+  // (ie. perm = PTE_U | PTE_P).
+  // Permissions:
+  //    - the new image at UENVS  -- kernel R, user R
+  //    - envs itself -- kernel RW, user NONE
+  // LAB 3: Your code here.
+  boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U | PTE_P);
   //////////////////////////////////////////////////////////////////////
   // Use the physical memory that 'bootstack' refers to as the kernel
   // stack.  The kernel stack grows down from virtual address KSTACKTOP.
@@ -270,8 +270,7 @@ void page_init(void) {
     page_free_list = &pages[i];
   }
   int freemem =
-      (int)ROUNDUP(((char *)envs) + (sizeof(struct Env) * NENV) -
-                       0xf0000000,
+      (int)ROUNDUP(((char *)envs) + (sizeof(struct Env) * NENV) - 0xf0000000,
                    PGSIZE) /
       PGSIZE;
   for (i = freemem; i < npages; i++) {
@@ -508,24 +507,22 @@ static uintptr_t user_mem_check_addr;
 // Returns 0 if the user program can access this range of addresses,
 // and -E_FAULT otherwise.
 //
-int
-user_mem_check(struct Env *env, const void *va, size_t len, int perm)
-{
-	// LAB 3: Your code here.
-uint32_t begin = (uint32_t)ROUNDDOWN(va, PGSIZE);
-uint32_t end = (uint32_t) ROUNDUP(va+len, PGSIZE);
-for (uint32_t i = (uint32_t)begin; i<end; i+=PGSIZE){
-pte_t *pte = pgdir_walk(env->env_pgdir, (void *)i, 0);
-if((i>=ULIM) || !pte || ((*pte & perm)!=perm) || !(*pte & PTE_P)){
+int user_mem_check(struct Env *env, const void *va, size_t len, int perm) {
+  // LAB 3: Your code here.
+  uint32_t begin = (uint32_t)ROUNDDOWN(va, PGSIZE);
+  uint32_t end = (uint32_t)ROUNDUP(va + len, PGSIZE);
+  for (uint32_t i = (uint32_t)begin; i < end; i += PGSIZE) {
+    pte_t *pte = pgdir_walk(env->env_pgdir, (void *)i, 0);
+    if ((i >= ULIM) || !pte || ((*pte & perm) != perm) || !(*pte & PTE_P)) {
 
-if(i<(uint32_t)va)
-  user_mem_check_addr = (uint32_t)va;
-else
-  user_mem_check_addr = i;
-return -E_FAULT;
-}
-}
-	return 0;
+      if (i < (uint32_t)va)
+        user_mem_check_addr = (uint32_t)va;
+      else
+        user_mem_check_addr = i;
+      return -E_FAULT;
+    }
+  }
+  return 0;
 }
 
 //
@@ -535,16 +532,14 @@ return -E_FAULT;
 // If it cannot, 'env' is destroyed and, if env is the current
 // environment, this function will not return.
 //
-void
-user_mem_assert(struct Env *env, const void *va, size_t len, int perm)
-{
-	if (user_mem_check(env, va, len, perm | PTE_U) < 0) {
-		cprintf("[%08x] user_mem_check assertion failure for "
-			"va %08x\n", env->env_id, user_mem_check_addr);
-		env_destroy(env);	// may not return
-	}
+void user_mem_assert(struct Env *env, const void *va, size_t len, int perm) {
+  if (user_mem_check(env, va, len, perm | PTE_U) < 0) {
+    cprintf("[%08x] user_mem_check assertion failure for "
+            "va %08x\n",
+            env->env_id, user_mem_check_addr);
+    env_destroy(env); // may not return
+  }
 }
-
 
 // --------------------------------------------------------------
 // Checking functions.
@@ -704,10 +699,10 @@ static void check_kern_pgdir(void) {
   for (i = 0; i < n; i += PGSIZE)
     assert(check_va2pa(pgdir, UPAGES + i) == PADDR(pages) + i);
 
-	// check envs array (new test for lab 3)
-	n = ROUNDUP(NENV*sizeof(struct Env), PGSIZE);
-	for (i = 0; i < n; i += PGSIZE)
-		assert(check_va2pa(pgdir, UENVS + i) == PADDR(envs) + i);
+  // check envs array (new test for lab 3)
+  n = ROUNDUP(NENV * sizeof(struct Env), PGSIZE);
+  for (i = 0; i < n; i += PGSIZE)
+    assert(check_va2pa(pgdir, UENVS + i) == PADDR(envs) + i);
   // check phys mem
   for (i = 0; i < npages * PGSIZE; i += PGSIZE)
     assert(check_va2pa(pgdir, KERNBASE + i) == i);
@@ -718,30 +713,31 @@ static void check_kern_pgdir(void) {
            PADDR(bootstack) + i);
   assert(check_va2pa(pgdir, KSTACKTOP - PTSIZE) == ~0);
 
-	// check kernel stack
-	for (i = 0; i < KSTKSIZE; i += PGSIZE)
-		assert(check_va2pa(pgdir, KSTACKTOP - KSTKSIZE + i) == PADDR(bootstack) + i);
-	assert(check_va2pa(pgdir, KSTACKTOP - PTSIZE) == ~0);
+  // check kernel stack
+  for (i = 0; i < KSTKSIZE; i += PGSIZE)
+    assert(check_va2pa(pgdir, KSTACKTOP - KSTKSIZE + i) ==
+           PADDR(bootstack) + i);
+  assert(check_va2pa(pgdir, KSTACKTOP - PTSIZE) == ~0);
 
-	// check PDE permissions
-	for (i = 0; i < NPDENTRIES; i++) {
-		switch (i) {
-		case PDX(UVPT):
-		case PDX(KSTACKTOP-1):
-		case PDX(UPAGES):
-		case PDX(UENVS):
-			assert(pgdir[i] & PTE_P);
-			break;
-		default:
-			if (i >= PDX(KERNBASE)) {
-				assert(pgdir[i] & PTE_P);
-				assert(pgdir[i] & PTE_W);
-			} else
-				assert(pgdir[i] == 0);
-			break;
-		}
-	}
-	cprintf("check_kern_pgdir() succeeded!\n");
+  // check PDE permissions
+  for (i = 0; i < NPDENTRIES; i++) {
+    switch (i) {
+    case PDX(UVPT):
+    case PDX(KSTACKTOP - 1):
+    case PDX(UPAGES):
+    case PDX(UENVS):
+      assert(pgdir[i] & PTE_P);
+      break;
+    default:
+      if (i >= PDX(KERNBASE)) {
+        assert(pgdir[i] & PTE_P);
+        assert(pgdir[i] & PTE_W);
+      } else
+        assert(pgdir[i] == 0);
+      break;
+    }
+  }
+  cprintf("check_kern_pgdir() succeeded!\n");
 }
 
 // This function returns the physical address of the page containing 'va',
