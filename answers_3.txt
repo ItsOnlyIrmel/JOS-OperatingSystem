@@ -21,3 +21,7 @@ Ukoliko se to ne uradi, JOS će baciti general protection fault upravo zato što
 
 Q4)
 Ovi mehanizmi su prisutni radi zaštite integriteta i robusnosti kernela. Sprečavaju standardne korisnike da pristupaju određenim instrukcijama koje mogu biti zloupotrijebljene. 
+
+Challenge 1)
+  Sredio sam kod u fajlovima trap.c i trapentry.S. U trap.c je deklarisan, a u trapentry.S definisam niz pod imenom handlers koji će sadržavati sve hendlere. Smanjen je kod definisanja zasebnih hendlera pomoću funkcije SETGATE tako što su pomoću for petlje sačuvani u handlers niz. Imajući u vidu da se unutar petlje za kretanje koriste indeksi odnosno brojevi, potrebno je izvršiti promjenu definicije hendlera u assembler fajlu. Umjesto prethodno korištenih direktiva kao što je naprimjer T_BRKPT unutar TRAPHANDLER_NOEC ili TRAPHANDLER_EC makroa, moraju se koristiti indeksi od 0 do 19 te indeks 48. Hendler pod rednih brojem 2 i 15 su rezervirani pa se oni preskaču. Za dodatno uređivanje koda, na sličan način kao i TRAPHANDLER_NOEC i TRAPHANDLER_EC definisani su novi makroi noec i ec, te reserved() koji služi da se preskoči mjesto za prethodno navedene rezervirane hendlere.
+
