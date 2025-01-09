@@ -10,6 +10,7 @@
 #include <kern/trap.h>
 #include <kern/picirq.h>
 
+#include <inc/color.h>
 static void cons_intr(int (*proc)(void));
 static void cons_putc(int c);
 
@@ -165,8 +166,10 @@ static void
 cga_putc(int c)
 {
 	// if no attribute given, then use black on white
-	if (!(c & ~0xFF))
-		c |= 0x0700;
+  if (!color) 
+    color = 0x0700;
+  if (!(c & ~0xFF))
+		c |= color;
 
 	switch (c & 0xff) {
 	case '\b':

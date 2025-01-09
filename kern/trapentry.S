@@ -42,15 +42,93 @@
 	pushl $(num);							\
 	jmp _alltraps
 
-.text
+// Challenge:
 
+#define ec(name, num)\
+.data;\
+	.long name;\
+.text;\
+	.globl name;\
+	.type name, @function;\
+	.align 2;\
+name:\
+	pushl $(num);\
+	jmp _alltraps
+
+#define noec(name, num)\
+.data;\
+	.long name;\
+.text;\
+	.globl name;\
+	.type name, @function;\
+	.align 2;\
+name:\
+	pushl $0;\
+	pushl $(num);\
+	jmp _alltraps
+
+#define reserved()\
+.data;\
+	.long 0
+
+.data
+  .p2align 2
+  .globl handlers
+handlers:
+.text
 /*
  * Lab 3: Your code here for generating entry points for the different traps.
  */
-
-
-
+; TRAPHANDLER_NOEC(th_divide, T_DIVIDE)
+; TRAPHANDLER_NOEC(th_debug, T_DEBUG)
+; TRAPHANDLER_NOEC(th_nmi, T_NMI)
+; TRAPHANDLER_NOEC(th_brkpt, T_BRKPT)
+; TRAPHANDLER_NOEC(th_oflow, T_OFLOW)
+; TRAPHANDLER_NOEC(th_bound, T_BOUND)
+; TRAPHANDLER_NOEC(th_illop, T_ILLOP)
+; TRAPHANDLER_NOEC(th_device, T_DEVICE)
+; TRAPHANDLER(th_dblflt, T_DBLFLT)
+; TRAPHANDLER(th_tss, T_TSS)
+; TRAPHANDLER(th_segnp, T_SEGNP)
+; TRAPHANDLER(th_stack, T_STACK)
+; TRAPHANDLER(th_gpflt, T_GPFLT)
+; TRAPHANDLER(th_pgflt, T_PGFLT)
+; TRAPHANDLER_NOEC(th_fperr, T_FPERR)
+; TRAPHANDLER(th_align, T_ALIGN)
+; TRAPHANDLER_NOEC(th_mchk, T_MCHK)
+; TRAPHANDLER_NOEC(th_simderr, T_SIMDERR)
+; TRAPHANDLER_NOEC(th_syscall, T_SYSCALL)
+;
+	noec(th0, 0)
+	noec(th1, 1)
+	reserved()
+	noec(th3, 3)
+	noec(th4, 4)
+	noec(th5, 5)
+	noec(th6, 6)
+	noec(th7, 7)
+	ec(th8, 8)
+	noec(th9, 9)
+	ec(th10, 10)
+	ec(th11, 11)
+	ec(th12, 12)
+	ec(th13, 13)
+	ec(th14, 14)
+	reserved()
+	noec(th16, 16)
+.data
+	.space 124
+.text
+	noec(th48, 48)
 /*
  * Lab 3: Your code here for _alltraps
  */
-
+_alltraps:
+pushl %ds
+pushl %es
+pushal
+movw $GD_KD, %ax
+movw %ax, %ds
+movw %ax, %es
+pushl %esp
+call trap

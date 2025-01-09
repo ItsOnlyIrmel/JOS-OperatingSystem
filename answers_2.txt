@@ -1,0 +1,100 @@
+--Lab 1, Vježba 7--
+Instrukcija
+  movl %eax, %cr0
+se nalazi na adresi 0x100025. Ukoliko u GDB-u postavimo breakpoint na tu adresu, a zatim provjerimo stanje 8 riječi (kao što je urađeno u Vježbi 6 Laba 1) na memoriji 0x00100000 pomoću komande 
+  x/8w 0x00100000
+vidjet ćemo da se tu nalaze vrijednosti:
+  (gdb) x/8w 0x00100000
+  0x100000:       0x1badb002      0x00000000      0xe4524ffe      0x7205c766
+  0x100010:       0x34000004      0x2000b812      0x220f0011      0xc0200fd8
+Ovo su zapravo prve instrukcije kernela.
+
+Koristeći istu GDB komandu za adresu 0xf0100000, dobijamo sljedeće:
+  (gdb) x/8w 0xf0100000
+  0xf0100000:     Cannot access memory at address 0xf0100000
+Dakle, nemamo pristup toj adresi. 
+
+Ukoliko se prebacimo na narednu instrukciju pomoću komande 'si', vrijednosti na adresi 0x00100000 ostaju iste, dok sada imamo pristup i adresi 0xf0100000 i tada dobijamo vrijednosti:
+  (gdb) x/8w 0xf0100000
+  0xf0100000:     0x1badb002      0x00000000      0xe4524ffe      0x7205c766
+  0xf0100010:     0x34000004      0x2000b812      0x220f0011      0xc0200fd8
+Dakle, instrukcija 'movl' je prebacila vrijednosti sa adrese 0x00100000 na adresu 0xf0100010 te nam omogućila pristup istoj. U suštini, ovime nam je omogućeno straničenje na procesoru. 
+
+Poslije instrukcije 
+  movl %eax, %cr0
+uključeno je straničenje. Ako se ista instrukcija zakomentariše, straničenje se neće uključiti i prva instrukcija koja će crashirati qemu je:
+  movl	$0x0,%ebp
+zato što sa instrukcijom prije programski brojač skače na adresu 0xf010002c, te će je posmatrati kao fizičku adresu, koja neće biti dostupna u RAM-u.
+
+-LAB 2-
+
+--Vježba 3--
+Poznato je da JOS može da diferencira 2 sinonima za tipove adresa koje se manipuliraju, uintptr_t i physaddr_t. JOS može da smisleno dereferencira samo tip uintptr_t tako što ga casta u pointer tip. Ovo ne može da uradi sa physaddr_t. U kodu se nalazi:
+  	char* value = return_a_pointer();
+    *value = 10;
+Sa varijablom value se asocira funkcija koja vraća pointer. U sljedećem koraku taj pointer se dereferencira i dodjeljuje mu se vrijednost 10. Dakle, uz pretpostavku da se dati kod uspješno kompajlira, to znači da je JOS uspješno uspio dereferencirati adresu, a to je u JOS-u moguće samo za adrese uintptr_t tipa. Dakle, mystery_t je uintptr_t. 
+U slučaju da kernel poznaje samo fizičku adresu, da bi u nju pisao i iz nje čitao, on će je opet morati pretvoriti u virtuelnu. U fajlu pmap.c, funkcija check_va2pa koristi uintptr_t tip za argument va, koji predstavlja virtuelnu adresu. Dakle, iako tehničke razlike između ova dva tipa nema (oba su uint32_t), JOS će u ovakvom primjeru uvijek koristiti virtuelnu adresu za manipulaciju.
+
+--Vježba 5--
+5.2) Page Directory Entryji od rednog broja 0 do 955 nisu mapirani. 956. PDE (adresa 0xef000000) sadrži page table za strukturu Page. 957. PDE (adresa 0xef400000) sadrži informacije o trenutnom page tableu. 958. PDE (adresa 0xef800000) sadrži page table od kernel stacka. 959. PDE nije mapiran. 960. PDE (adresa 0xf0000000) sadrži page table za prva 4MB fizičke memorije. Do 1021. PDE-a nijedan PDE nije mapiran. 1022. PDE (adresa 0xff800000) sadrži page table za fizičku memoriju od 4088MB do 4092MB, odnosno za drugih najviših 4MB fizičke memorije. Posljednji PDE, sa adresom 0xffc00000 sadrži page table za mapiranje najviših 4MB fizičke memorije.
+
+5.3) User programi (aplikacije) neće moći pristupiti kernel memoriji u istom virtuelnom prostoru zato što stranice koje sadrže aplikacije nemaju setovan bit PTE_U na 1. Current Privilege Level (CPL) biti za aplikacije su 3. Za kernel memoriju su 0. Prije pristupa kernel memoriji, MMU provjerava RPL(Requested Privilege Level) i ukoliko on nije 0 (što je slučaj sa aplikacijama), bit će uzrokovan page fault. 
+
+5.4) Na osnovu uputa iz fajla kern/pmap.h, JOS doseže maksimalnu fizičku memoriju od 256MB. JOS mapira svu svoju fizičku memoriju na virtuelnoj adresi iznad KERNBASE.
+
+5.5) Overhead će se pojaviti kada više ne bude slobodnih PDE-ova.
+Za strukturu PageInfo će to biti 512KB, ukoliko je dostupno 256MB memorije. Overhead za page directory će biti 4KB, i za svaki page table (ima ih 1024) po 4KB. Dakle, 512KB + 4KB + 4096KB = 4612KM odnosno nešto više od 4MB.
+
+5.6) EIP se prebacuje na adresu iznad KERNBASE kada se izvrši instrukcija sa 6 EIP se prebacuje na adresu iznad KERNBASE kada se izvrši instrukcija sa 68. linije fajla kern/entry.S:
+	jmp	*%eax
+Kod se upješno izvršavao i na nižem EIP-u zato što je pomoću entrypgdir prvi okvir fizičkog adresnog prostora mapiran na 2 stranice u virutelnom adresnom prostoru (na nultu i 512. odnosno na adresu 2GB). Tranzicija sa niskog na viši EIP je potrebna zato što je C kod iz entrypgdir.c linkan da radi sa adresom iznad 2GB. A za par instrukcija iz entry.S i za uspostavljanje početnog straničenja je potrebno da prvi okvir bude mapiran i u prvu stranicu virtuelnog adresnog prostora.
+
+--Challenge--
+Dakle, hoću da za datu adresu (ili opseg) ispišem odnosno promijenim određene informacije. Za početak, potrebno je adresu, koja je heksadecimalni broj, pretvoriti u cijeli broj. Adresu dobijamo kao string. Da bismo string pretvorili u cijeli broj, potrebno je od stringa oduzeti ASCII vrijednost nule. To će raditi funkcija hex_to_int.
+
+Napravio sam posebnu funkciju koja će printati page table entry i određene bite za permisiju.
+Funkcija showmappings će koristiti početak i kraj adrese unutar čijeg opsega će se prikazati informacije o mapiranju. Prvo će se početak i kraj opsega pomoću funkcije hex_to_int pretvoriti u brojeve. Tu koristim drugi parametar funkcije koji predstavlja niz pointera na stringove, koji predstavljaju početak i kraj opsega adresa. Zatim pomoću funkcije pgdir_walk će se provjeriti da li za tu adresu postoji PTE (pomoću sličnog mehanizma koji je korišten u svim funkcijama za paging na ovom labu). Ako postoji, ispisat će se permisije PTE-a pomoću funkcije print_pte. Prvi argument funkcije je ime komande, u ovom slučaju showmappings. Poziva se na sljedeći način:
+  showmappings pocetak_opsega kraj_opsega
+Ukoliko se ne proslijede ova argumenta, odnosno ako je prvi argument 'command' = 1, tada će se ispisati uputa kako se funkcija koristi. Primjer poziva:
+
+  K> showmappings
+  How to use: showmappings 0xbegin_addr 0xend_addr
+  K>
+
+
+  K> showmappings 0xf0000000 0xf000a000
+  Begin: f0000000, End: f000a000
+  Page f0000000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0001000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0002000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0003000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0004000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0005000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0006000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0007000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0008000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f0009000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  Page f000a000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  K>
+
+Funkcija set_pm postavlja nove permisije na zadanu adresu. Koristi iste argumente kao i prethodna funkcija. 
+Na isti način se pronalazi cjelobrojna reprezentacija adresa te postojanje potrebnog PTE-a. Ukoliko je treći proslijeđeni argument niza pointera na stringove P ili U ili W, kreira se prob sa odgovarajućim bitom postavljenim na 1. Ukoliko je drugi argument 0, svi biti se restartuju, a ako je 1, prethodno napravljeni biti u varijabli perm se apliciaju na dati pte. Upotreba je sljedeća:
+  setpm adresa set_reset_bit bit_permisije_koja_se_mijenja
+Ukoliko se ne proslijede svi argumenti, funkcija će kao i prethodna ispisati uputu za korištenje. Primjer poziva:
+  
+  K> showmappings 0xf00a0000 0xf00a0000
+  Begin: f00a0000, End: f00a0000
+  Page f00a0000: PTE_P: 1, PTE_U: 0, PTE_W: 2
+  K>
+
+
+  K> setpm 0xf00a0000 1 U
+  f00a0000 after set_pm: PTE_P: 1, PTE_U: 4, PTE_W: 2
+  K>
+
+
+  K> setpm 0xf00a0000 0 W
+  f00a0000 after set_pm: PTE_P: 1, PTE_U: 4, PTE_W: 0
+  K>
+
+
