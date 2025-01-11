@@ -1,0 +1,9 @@
+-Exercise 2-
+MPBOOTPHYS se koristi za računanje fizičke adrese na MPENTRY_PADDR, gdje je napravljena kopija koda koji se pokreće da bi bio dostupan AP-ovima, pošto je u ovom trenutku u upotrebi real mode procesora.
+
+Bootloader je zaseban program koji je već linkan na adresu 0x7c00 koja je dostupna u real modu, zbog toga se za bootloader ne koristi neki sličan makro.
+
+Da je makro izostavljen u kern/mpentry.S AP-ovi bi pokušali učitati kod na visokoj adresi, koja ne bi bila dostupna u real modu.
+
+
+

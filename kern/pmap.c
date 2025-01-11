@@ -184,7 +184,7 @@ void mem_init(void) {
   //    - the new image at UENVS  -- kernel R, user R
   //    - envs itself -- kernel RW, user NONE
   // LAB 3: Your code here.
-  boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U | PTE_P);
+  boot_map_region(kern_pgdir, UENVS, PTSIZE, PADDR(envs), PTE_U);
   //////////////////////////////////////////////////////////////////////
   // Use the physical memory that 'bootstack' refers to as the kernel
   // stack.  The kernel stack grows down from virtual address KSTACKTOP.
@@ -260,7 +260,9 @@ mem_init_mp(void)
 	//     Permissions: kernel RW, user NONE
 	//
 	// LAB 4: Your code here:
-
+  for (int i = 0; i < NCPU; ++i){
+    boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE - i * (KSTKSIZE + KSTKGAP), KSTKSIZE, PADDR(percpu_kstacks[i]), PTE_W);
+  }
 }
 
 // --------------------------------------------------------------
@@ -299,7 +301,7 @@ page_init(void)
 	// Change the code to reflect this.
 	// NB: DO NOT actually touch the physical memory corresponding to
 	// free pages!
-	for (size_t i = 0; i < MPENTRY_PADDR/PGSIZE; i++) {
+	for (size_t i = 1; i < MPENTRY_PADDR/PGSIZE; i++) {
 		pages[i].pp_ref = 0;
 		pages[i].pp_link = page_free_list;
 		page_free_list = &pages[i];
@@ -820,12 +822,6 @@ static void check_kern_pgdir(void) {
   // check phys mem
   for (i = 0; i < npages * PGSIZE; i += PGSIZE)
     assert(check_va2pa(pgdir, KERNBASE + i) == i);
-
-  // check kernel stack
-  for (i = 0; i < KSTKSIZE; i += PGSIZE)
-    assert(check_va2pa(pgdir, KSTACKTOP - KSTKSIZE + i) ==
-           PADDR(bootstack) + i);
-  assert(check_va2pa(pgdir, KSTACKTOP - PTSIZE) == ~0);
 
 	// check kernel stack
 	// (updated in lab 4 to check per-CPU kernel stacks)
