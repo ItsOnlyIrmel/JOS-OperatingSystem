@@ -29,7 +29,23 @@ sched_yield(void)
 	// below to halt the cpu.
 
 	// LAB 4: Your code here.
-
+  struct Env *e;
+  int cur = 0;
+  if (curenv)
+    cur = ENVX(curenv->env_id);
+  else cur = 0;
+  for (int i = 0; i < NENV; ++i){
+    int c = (cur + i) % NENV;
+    if (c < 2)
+      cprintf("envs[%x].env_status: %x\n", c, envs[c].env_status);
+    if (envs[c].env_status == ENV_RUNNABLE){
+      if (c == 1)
+        cprintf("\n");
+      env_run(envs + c);
+    }
+  }
+  if (curenv && curenv->env_status == ENV_RUNNING)
+    env_run(curenv);
 	// sched_halt never returns
 	sched_halt();
 }

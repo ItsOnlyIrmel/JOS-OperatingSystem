@@ -8,5 +8,9 @@ Da je makro izostavljen u kern/mpentry.S AP-ovi bi pokušali učitati kod na vis
 -Exercise 5-
 Kada se desi prekid ili iznimka, kernel će da pusha u Trapframe određene informacije prije nego hendler uspostavi kernel lock. Kada je prisutno više procesora, u nekom trenutku jedan od njih može da tretira neku iznimku dok u isto vrijeme neki drugi procesor može da povuče informacije sa steka. Na taj način kvari se integritet kernela.
 
+-Exercise 6-
+1) U fajlu kern/env.c rečeno je da je virtuelni adresni prostor svih okruženja isti od UTOP do UVPT. Zato je virtuelna adresa varijable e uvijek ista bez obzira u kojem se adresnom prostoru kernel nalazi, pa samim time može biti dereferencirana i prije i poslije adresnog switcha.
+
+2) Pošto kernel mora da ima pristup svim registrima jednog okruženja nakon što ga napusti i poželi da se ponovo vrati u njega, svi registri tog okruženja se pushaju na stek pomoću funkcije sys_yield(). Konkretno, spremanje registara vrši hendler tako što ih sačuva u env_tf. Kada se ponovo pozove isto okruženje, registri će biti vraćeni pomoću funkcije env_pop_tf().
 
 
