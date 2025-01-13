@@ -352,13 +352,13 @@ static void load_icode(struct Env *e, uint8_t *binary) {
       memcpy((void *)ph->p_va, binary + ph->p_offset, ph->p_filesz);
     }
   }
-  e->env_tf.tf_eip = eheader->e_entry;
   // Now map one page for the program's initial stack
   // at virtual address USTACKTOP - PGSIZE.
 
   // LAB 3: Your code here.
-  region_alloc(e, (void *)(USTACKTOP - PGSIZE), PGSIZE);
   lcr3(PADDR(kern_pgdir));
+  e->env_tf.tf_eip = eheader->e_entry;
+  region_alloc(e, (void *)(USTACKTOP - PGSIZE), PGSIZE);
 }
 
 //
@@ -500,13 +500,15 @@ void env_run(struct Env *e) {
   //	e->env_tf to sensible values.
 
   // LAB 3: Your code here.
-  if (e->env_status == ENV_RUNNING)
-    e->env_status = ENV_RUNNABLE;
-  curenv = e;
-  e->env_status = ENV_RUNNING;
-  e->env_runs++;
-  unlock_kernel(); 
-  lcr3(PADDR(e->env_pgdir));
-  env_pop_tf(&e->env_tf);
+	if (curenv != e) {
+		if (curenv && curenv->env_status == ENV_RUNNING)
+			curenv->env_status = ENV_RUNNABLE;
+		curenv = e;
+		e->env_status = ENV_RUNNING;
+		e->env_runs++;
+		lcr3(PADDR(e->env_pgdir));
+	}
+	unlock_kernel();
+	env_pop_tf(&e->env_tf);
   // panic("env_run not yet implemented");
 }
