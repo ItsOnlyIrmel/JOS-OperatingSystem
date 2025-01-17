@@ -13,4 +13,5 @@ Kada se desi prekid ili iznimka, kernel će da pusha u Trapframe određene infor
 
 2) Pošto kernel mora da ima pristup svim registrima jednog okruženja nakon što ga napusti i poželi da se ponovo vrati u njega, svi registri tog okruženja se pushaju na stek pomoću funkcije sys_yield(). Konkretno, spremanje registara vrši hendler tako što ih sačuva u env_tf. Kada se ponovo pozove isto okruženje, registri će biti vraćeni pomoću funkcije env_pop_tf().
 
-
+-Exercise 9-
+Ako okruženje ostane bez memorije na steku za iznimke, neće moći proći test user_mem_assert() i okruženje koje je izazvalo iznimku će biti uništeno.
