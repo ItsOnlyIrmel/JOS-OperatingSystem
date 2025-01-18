@@ -221,12 +221,10 @@ trap_dispatch(struct Trapframe *tf)
 		return;
 	}
 	if (tf->tf_trapno == T_BRKPT) {
-		cprintf("BREAK POINT\n");
 		monitor(tf);
 		return;
 	}
 	if (tf->tf_trapno == T_SYSCALL) {
-		// cprintf("SYSTEM CALL\n");
 		tf->tf_regs.reg_eax = 
 			syscall(tf->tf_regs.reg_eax, tf->tf_regs.reg_edx, tf->tf_regs.reg_ecx,
 				tf->tf_regs.reg_ebx, tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
@@ -328,12 +326,8 @@ void page_fault_handler(struct Trapframe *tf) {
   if ((tf->tf_cs & 0x3) == 0) {
     panic("page_fault_handler: kernel page fault");
   }
+
   // We've already handled kernel-mode exceptions, so if we get here,
-  // the page fault happened in user mode.
-
-	// LAB 3: Your code here.
-
-	// We've already handled kernel-mode exceptions, so if we get here,
 	// the page fault happened in user mode.
 
 	// Call the environment's page fault upcall, if one exists.  Set up a
@@ -365,10 +359,6 @@ void page_fault_handler(struct Trapframe *tf) {
 	//   To change what the user environment runs, modify 'curenv->env_tf'
 	//   (the 'tf' variable points at 'curenv->env_tf').
 
-	// LAB 4: Your code here.
-  	if ((tf->tf_cs&3) == 0) {
-		panic("caused kernel page fault");
-	}
 	// LAB 4: Your code here.
 	if (curenv->env_pgfault_upcall) {
 		struct UTrapframe *utf;
