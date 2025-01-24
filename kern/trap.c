@@ -113,6 +113,9 @@ void trap_init(void) {
       SETGATE(idt[i], 0, GD_KT, handlers[i], 0);
     }
   SETGATE(idt[48], 0, GD_KT, handlers[48], 3);
+  
+  for (int i = 0; i < 16; ++i)
+	  SETGATE(idt[IRQ_OFFSET+i], 0, GD_KT, handlers[IRQ_OFFSET+i], 0);
   // Per-CPU setup
   trap_init_percpu();
 }
